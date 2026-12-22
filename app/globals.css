@@ -1502,3 +1502,23 @@ input {
     padding-top: 36svh;
   }
 }
+
+.archive-ad {
+  margin: 40px 0 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-border);
+  min-height: 100px;
+}
+.archive-ad-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.archive-ad-preview {
+  color: var(--muted);
+  font-size: 13px;
+}
+.archive-ad:has(ins[data-ad-status="unfilled"]) {
+  display: none;
+}

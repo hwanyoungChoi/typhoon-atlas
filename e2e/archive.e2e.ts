@@ -11,3 +11,12 @@ test("한반도 접근 페이지에 최근접 지점 지도가 있다", async ({
   await expect(page.locator(".track-map canvas")).toBeVisible();
   await expect(page.locator(".track-map figcaption")).toContainText("가장 가까이 왔던 지점");
 });
+
+test("기록 콘텐츠에만 광고 영역을 표시한다", async ({ page }) => {
+  await page.goto("/guide");
+  await expect(page.getByRole("complementary", { name: "광고" })).toBeVisible();
+  await page.goto("/privacy");
+  await expect(page.getByRole("complementary", { name: "광고" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("complementary", { name: "광고" })).toHaveCount(0);
+});

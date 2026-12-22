@@ -1,5 +1,4 @@
 import { Geist } from "next/font/google";
-import Script from "next/script";
 
 import type { Metadata } from "next";
 import "./globals.css";
@@ -55,12 +54,6 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className={`${geistSans.variable} antialiased`}>
-        <Script
-          async
-          crossOrigin="anonymous"
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3565526302288172"
-          strategy="afterInteractive"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

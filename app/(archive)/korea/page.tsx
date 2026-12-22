@@ -1,3 +1,4 @@
+import { ArchiveAd } from "../../components/ArchiveAd";
 import { TrackMap } from "../../components/TrackMap";
 import { intensityClass, intensityLabel, knotToMs } from "../../data/intensity";
 import { allStorms, formatDate, stormPath, stormTitle, subName } from "../../data/seo-index";
@@ -195,6 +196,7 @@ export default function KoreaPage() {
             <a href="/guide">태풍 강도와 크기 기준 알아보기 →</a>
           </p>
         </section>
+        <ArchiveAd />
       </article>
     </main>
   );

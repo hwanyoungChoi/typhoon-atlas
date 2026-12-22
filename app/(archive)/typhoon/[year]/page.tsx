@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { ArchiveAd } from "../../../components/ArchiveAd";
 import { TrackMap } from "../../../components/TrackMap";
 import { intensityClass, intensityLabel, knotToMs } from "../../../data/intensity";
 import {
@@ -160,6 +161,7 @@ export default async function YearPage({ params }: Params) {
             <a href="/guide">태풍 등급과 단위 자세히 보기 →</a>
           </p>
         </section>
+        {storms.length > 0 && <ArchiveAd key={year} />}
       </article>
     </main>
   );

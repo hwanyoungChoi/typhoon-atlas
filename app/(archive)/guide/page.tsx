@@ -1,3 +1,5 @@
+import { ArchiveAd } from "../../components/ArchiveAd";
+
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -160,6 +162,7 @@ export default function GuidePage() {
             <a href="/typhoon">연도별 태풍 기록 보기 →</a>
           </p>
         </section>
+        <ArchiveAd />
       </article>
     </main>
   );

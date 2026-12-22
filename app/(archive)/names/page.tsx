@@ -1,3 +1,4 @@
+import { ArchiveAd } from "../../components/ArchiveAd";
 import { allStorms, stormPath, type IndexedStorm } from "../../data/seo-index";
 import { activeNames, retiredNames } from "../../data/typhoon-names-ko";
 
@@ -132,6 +133,7 @@ export default function NamesPage() {
             <a href="/guide">태풍 번호와 등급 기준 보기 →</a>
           </p>
         </section>
+        <ArchiveAd />
       </article>
     </main>
   );

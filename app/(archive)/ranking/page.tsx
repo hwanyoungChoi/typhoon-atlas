@@ -1,3 +1,4 @@
+import { ArchiveAd } from "../../components/ArchiveAd";
 import { intensityClass, intensityLabel, knotToMs } from "../../data/intensity";
 import {
   allStorms,
@@ -164,6 +165,7 @@ export default function RankingPage() {
             정찰이 이뤄지던 북대서양과 그렇지 않은 해역 사이에도 차이가 있습니다.
           </p>
         </section>
+        <ArchiveAd />
       </article>
     </main>
   );
