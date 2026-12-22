@@ -1,4 +1,4 @@
-import { ArchiveAd } from "../../components/ArchiveAd";
+import { DisplayAd } from "../../components/DisplayAd";
 
 import type { Metadata } from "next";
 
@@ -162,7 +162,7 @@ export default function GuidePage() {
             <a href="/typhoon">연도별 태풍 기록 보기 →</a>
           </p>
         </section>
-        <ArchiveAd />
+        <DisplayAd />
       </article>
     </main>
   );

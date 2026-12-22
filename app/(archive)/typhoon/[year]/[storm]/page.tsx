@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { ArchiveAd } from "../../../../components/ArchiveAd";
+import { DisplayAd } from "../../../../components/DisplayAd";
 import { TrackMap } from "../../../../components/TrackMap";
 import { intensityClass, intensityLabel, knotToMs } from "../../../../data/intensity";
 import {
@@ -207,7 +207,7 @@ export default async function StormPage({ params }: Params) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(storm)) }}
         />
-        {isIndexable(storm) && track.length >= 8 && <ArchiveAd key={storm.id} />}
+        {isIndexable(storm) && track.length >= 8 && <DisplayAd key={storm.id} />}
       </article>
     </main>
   );

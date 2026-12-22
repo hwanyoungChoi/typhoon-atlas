@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ArchiveLinks } from "./ArchiveLinks";
 import { CycloneMap } from "./CycloneMap";
+import { DisplayAd } from "./DisplayAd";
 import { StormSearch, remember } from "./StormSearch";
 import { StormSummary } from "./StormSummary";
 import { intensityScale } from "../data/intensity";
@@ -39,16 +40,18 @@ export function AtlasExplorer() {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
 
   // The control rail floats over the map: beside it on wide screens, across
   // the top on phones. Tell the map which edge it covers.
   const coveredInset = useCallback(() => {
     const rail = railRef.current?.getBoundingClientRect();
     const none = { top: 0, right: 0, bottom: 0, left: 0 };
-    if (!rail) return none;
+    const workspace = workspaceRef.current?.getBoundingClientRect();
+    if (!rail || !workspace) return none;
     return rail.width > window.innerWidth * 0.6
-      ? { ...none, top: rail.bottom }
-      : { ...none, left: rail.right };
+      ? { ...none, top: Math.max(0, rail.bottom - workspace.top) }
+      : { ...none, left: Math.max(0, rail.right - workspace.left) };
   }, []);
 
   useEffect(() => {
@@ -198,251 +201,278 @@ export function AtlasExplorer() {
       </main>
     );
   return (
-    <main className="app-shell">
-      <section className="map-area">
-        {selectedStorm ? (
-          <CycloneMap
-            comparison={comparison}
-            fit={fit}
-            storm={selectedStorm}
-            activePoint={activePoint}
-            coveredInset={coveredInset}
-          />
-        ) : (
-          <div className="map-empty">
-            <p>
-              {year}년 {basinLabels[basin]} 기록이 없습니다.
-            </p>
-            <span>
-              해당 시즌이 아직 시작되지 않았거나, 이 해역·연도 조합에 관측된 태풍이 없습니다.
-            </span>
-            <button className="nearest" onClick={nearest}>
-              가장 가까운 연도 보기
-            </button>
-          </div>
-        )}
-      </section>
-      <div className="left-rail" ref={railRef}>
-        <aside className={`sidebar ${filtersOpen ? "is-open" : ""}`}>
-          <header className="brand">
-            <span className="brand-mark">
-              <i />
-              <i />
-              <i />
-            </span>
-            <h1>
-              Typhoon Atlas<small>태풍 경로 · 과거 태풍 경로 지도</small>
-            </h1>
-            <button
-              className={`panel-toggle filter-toggle ${filtersOpen ? "is-open" : ""}`}
-              type="button"
-              aria-label={filtersOpen ? "태풍 찾기 닫기" : "태풍 찾기 열기"}
-              title={filtersOpen ? "닫기" : "태풍 찾기"}
-              aria-expanded={filtersOpen}
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              <b aria-hidden="true" />
-            </button>
-          </header>
-          {filtersOpen && (
-            <StormSearch choose={choose} compare={pin?.id === selectedStorm?.id && !!pin} />
+    <main className={`app-shell ${selectedStorm ? "has-map-ad" : ""}`}>
+      <div className="map-workspace" ref={workspaceRef}>
+        <section className="map-area">
+          {selectedStorm ? (
+            <CycloneMap
+              comparison={comparison}
+              fit={fit}
+              storm={selectedStorm}
+              activePoint={activePoint}
+              coveredInset={coveredInset}
+            />
+          ) : (
+            <div className="map-empty">
+              <p>
+                {year}년 {basinLabels[basin]} 기록이 없습니다.
+              </p>
+              <span>
+                해당 시즌이 아직 시작되지 않았거나, 이 해역·연도 조합에 관측된 태풍이 없습니다.
+              </span>
+              <button className="nearest" onClick={nearest}>
+                가장 가까운 연도 보기
+              </button>
+            </div>
           )}
-          <div className="filter-content" inert={!filtersOpen}>
-            <div className="filter-row">
-              <label>
-                <span>연도</span>
-                <select
-                  value={year}
-                  onChange={(event) => {
-                    resetPlayback();
-                    pending.current = null;
-                    setYear(Number(event.target.value));
-                  }}
-                >
-                  {years.map((item) => (
-                    <option key={item} value={item}>
-                      {item}년
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>해역</span>
-                <select
-                  value={basin}
-                  onChange={(event) => selectBasin(event.target.value as Basin)}
-                >
-                  {Object.entries(basinLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label.split(" · ")[0]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selectedStorm && (
-                <label className="storm-selector">
-                  <span>태풍</span>
+        </section>
+        <div className="left-rail" ref={railRef}>
+          <aside className={`sidebar ${filtersOpen ? "is-open" : ""}`}>
+            <header className="brand">
+              <span className="brand-mark">
+                <i />
+                <i />
+                <i />
+              </span>
+              <h1>
+                Typhoon Atlas<small>태풍 경로 · 과거 태풍 경로 지도</small>
+              </h1>
+              <button
+                className={`panel-toggle filter-toggle ${filtersOpen ? "is-open" : ""}`}
+                type="button"
+                aria-label={filtersOpen ? "태풍 찾기 닫기" : "태풍 찾기 열기"}
+                title={filtersOpen ? "닫기" : "태풍 찾기"}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <b aria-hidden="true" />
+              </button>
+            </header>
+            {filtersOpen && (
+              <StormSearch choose={choose} compare={pin?.id === selectedStorm?.id && !!pin} />
+            )}
+            <div className="filter-content" inert={!filtersOpen}>
+              <div className="filter-row">
+                <label>
+                  <span>연도</span>
                   <select
-                    value={selectedStorm.id}
+                    value={year}
                     onChange={(event) => {
-                      const storm = availableStorms.find((item) => item.id === event.target.value);
-                      if (storm) selectStorm(storm);
+                      resetPlayback();
+                      pending.current = null;
+                      setYear(Number(event.target.value));
                     }}
                   >
-                    {availableStorms.map((storm) => (
-                      <option key={storm.id} value={storm.id}>
-                        {storm.status === "active" ? "현재 · " : ""}
-                        {storm.number} {displayStormName(storm)}
+                    {years.map((item) => (
+                      <option key={item} value={item}>
+                        {item}년
                       </option>
                     ))}
                   </select>
                 </label>
-              )}
+                <label>
+                  <span>해역</span>
+                  <select
+                    value={basin}
+                    onChange={(event) => selectBasin(event.target.value as Basin)}
+                  >
+                    {Object.entries(basinLabels).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label.split(" · ")[0]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {selectedStorm && (
+                  <label className="storm-selector">
+                    <span>태풍</span>
+                    <select
+                      value={selectedStorm.id}
+                      onChange={(event) => {
+                        const storm = availableStorms.find(
+                          (item) => item.id === event.target.value,
+                        );
+                        if (storm) selectStorm(storm);
+                      }}
+                    >
+                      {availableStorms.map((storm) => (
+                        <option key={storm.id} value={storm.id}>
+                          {storm.status === "active" ? "현재 · " : ""}
+                          {storm.number} {displayStormName(storm)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             </div>
-          </div>
-          {selectedStorm && <StormSummary storm={selectedStorm} />}
-          {selectedStorm && (
-            <>
-              <div className="map-tools">
-                {selectedStorm.status === "archived" && last > 0 && (
+            {selectedStorm && <StormSummary storm={selectedStorm} />}
+            {selectedStorm && (
+              <>
+                <div className="map-tools">
+                  {selectedStorm.status === "archived" && last > 0 && (
+                    <button
+                      onClick={() => {
+                        if (frame === null || frame === last) setFrame(0);
+                        setPlaying(!playing);
+                      }}
+                    >
+                      {playing ? "일시정지" : frame === null ? "▶ 재생" : "▶ 계속"}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
-                      if (frame === null || frame === last) setFrame(0);
-                      setPlaying(!playing);
-                    }}
-                  >
-                    {playing ? "일시정지" : frame === null ? "▶ 재생" : "▶ 계속"}
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    setFrame(null);
-                    setPlaying(false);
-                    setFit((v) => v + 1);
-                  }}
-                >
-                  전체 경로
-                </button>
-                {selectedStorm.status === "archived" && !pin && (
-                  <button onClick={() => setPin(selectedStorm)}>비교</button>
-                )}
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        new URL(
-                          `?year=${year}&storm=${encodeURIComponent(selectedStorm.id)}`,
-                          location.href,
-                        ).href,
-                      );
-                      setCopy("복사 완료");
-                    } catch {
-                      window.prompt("주소를 복사해 주세요", location.href);
-                    }
-                  }}
-                >
-                  {copy}
-                </button>
-              </div>
-              {frame !== null && (
-                <div className="playback">
-                  <input
-                    aria-label="경로 시점"
-                    type="range"
-                    min={0}
-                    max={last}
-                    value={frame}
-                    onChange={(e) => {
+                      setFrame(null);
                       setPlaying(false);
-                      setFrame(+e.target.value);
+                      setFit((v) => v + 1);
                     }}
-                  />
-                  {selectedStorm.track[frame]?.time}
-                </div>
-              )}
-            </>
-          )}
-          {pin && (
-            <button className="pin" onClick={() => setPin(null)}>
-              {pin.year} {displayStormName(pin)} ·{" "}
-              {comparison ? "보라색 경로" : "비교할 과거 태풍을 선택하세요"} ×
-            </button>
-          )}
-          <div className="rail-foot">
-            <ArchiveLinks />
-            <p>
-              데이터: 일본 기상청 방재정보 · JMA RSMC Tokyo · NOAA NHC{" "}
-              <a href="/privacy">개인정보처리방침</a>
-            </p>
-          </div>
-        </aside>
-        {selectedStorm && (
-          <div className={`legend ${legendOpen ? "is-open" : ""}`}>
-            <button
-              type="button"
-              className="legend-head"
-              aria-expanded={legendOpen}
-              onClick={() => setLegendOpen((open) => !open)}
-            >
-              <span>ⓘ 범례</span>
-              <b aria-hidden="true" />
-            </button>
-            <div className="legend-body">
-              <ul className="legend-lines">
-                <li>
-                  <span className="line-swatch" />
-                  관측·분석 경로 (색은 강도)
-                </li>
-                {selectedStorm.status === "active" && (
-                  <li>
-                    <span className="forecast-swatch" />
-                    예보 경로
-                  </li>
-                )}
-                {selectedStorm.status === "active" && (
-                  <li>
-                    <span className="wind-range-swatch" />
-                    강풍 경계
-                  </li>
-                )}
-                {selectedStorm.status === "active" && (
-                  <li>
-                    <span className="probability-range-swatch" />
-                    70% 확률 원
-                  </li>
-                )}
-                <li>
-                  <span className="dot-swatch" />
-                  선택 시점
-                </li>
-                <li>
-                  <svg
-                    className="end-swatch"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    aria-hidden="true"
                   >
-                    <line x1="2" y1="2" x2="12" y2="12" />
-                    <line x1="2" y1="12" x2="12" y2="2" />
-                  </svg>
-                  소멸 지점
-                </li>
-              </ul>
-              <h3>태풍 강도 (10분 평균 풍속)</h3>
-              <ul className="legend-intensity">
-                {intensityScale.map((item) => (
-                  <li key={item.cls}>
-                    <span className={`chip ${item.cls}`}>{item.label}</span>
-                    <small>{item.range}</small>
-                  </li>
-                ))}
-              </ul>
+                    전체 경로
+                  </button>
+                  {selectedStorm.status === "archived" && !pin && (
+                    <button onClick={() => setPin(selectedStorm)}>비교</button>
+                  )}
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(
+                          new URL(
+                            `?year=${year}&storm=${encodeURIComponent(selectedStorm.id)}`,
+                            location.href,
+                          ).href,
+                        );
+                        setCopy("복사 완료");
+                      } catch {
+                        window.prompt("주소를 복사해 주세요", location.href);
+                      }
+                    }}
+                  >
+                    {copy}
+                  </button>
+                </div>
+                {frame !== null && (
+                  <div className="playback">
+                    <input
+                      aria-label="경로 시점"
+                      type="range"
+                      min={0}
+                      max={last}
+                      value={frame}
+                      onChange={(e) => {
+                        setPlaying(false);
+                        setFrame(+e.target.value);
+                      }}
+                    />
+                    {selectedStorm.track[frame]?.time}
+                  </div>
+                )}
+              </>
+            )}
+            {pin && (
+              <button className="pin" onClick={() => setPin(null)}>
+                {pin.year} {displayStormName(pin)} ·{" "}
+                {comparison ? "보라색 경로" : "비교할 과거 태풍을 선택하세요"} ×
+              </button>
+            )}
+            <div className="rail-foot">
+              <ArchiveLinks />
+              <p>
+                데이터: 일본 기상청 방재정보 · JMA RSMC Tokyo · NOAA NHC{" "}
+                <a href="/privacy">개인정보처리방침</a>
+              </p>
             </div>
-          </div>
-        )}
+          </aside>
+          {selectedStorm && (
+            <div className={`legend ${legendOpen ? "is-open" : ""}`}>
+              <button
+                type="button"
+                className="legend-head"
+                aria-expanded={legendOpen}
+                onClick={() => setLegendOpen((open) => !open)}
+              >
+                <span>ⓘ 범례</span>
+                <b aria-hidden="true" />
+              </button>
+              <div className="legend-body">
+                <ul className="legend-lines">
+                  <li>
+                    <span className="line-swatch" />
+                    관측·분석 경로 (색은 강도)
+                  </li>
+                  {selectedStorm.status === "active" && (
+                    <li>
+                      <span className="forecast-swatch" />
+                      예보 경로
+                    </li>
+                  )}
+                  {selectedStorm.status === "active" && (
+                    <li>
+                      <span className="wind-range-swatch" />
+                      강풍 경계
+                    </li>
+                  )}
+                  {selectedStorm.status === "active" && (
+                    <li>
+                      <span className="probability-range-swatch" />
+                      70% 확률 원
+                    </li>
+                  )}
+                  <li>
+                    <span className="dot-swatch" />
+                    선택 시점
+                  </li>
+                  <li>
+                    <svg
+                      className="end-swatch"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 14 14"
+                      aria-hidden="true"
+                    >
+                      <line x1="2" y1="2" x2="12" y2="12" />
+                      <line x1="2" y1="12" x2="12" y2="2" />
+                    </svg>
+                    소멸 지점
+                  </li>
+                </ul>
+                <h3>태풍 강도 (10분 평균 풍속)</h3>
+                <ul className="legend-intensity">
+                  {intensityScale.map((item) => (
+                    <li key={item.cls}>
+                      <span className={`chip ${item.cls}`}>{item.label}</span>
+                      <small>{item.range}</small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+      {selectedStorm && <MapContext storm={selectedStorm} />}
     </main>
+  );
+}
+
+function MapContext({ storm }: { storm: Storm }) {
+  const observed = storm.track.filter((point) => point.kind !== "forecast").length;
+  const name = displayStormName(storm);
+  const source = storm.basin === "WP" ? "일본 기상청" : "미국 NOAA NHC";
+  return (
+    <section className="map-context" aria-label="선택한 태풍 경로 기록">
+      <div className="map-context-copy">
+        <h2>
+          {storm.year}년 {storm.number} {name} 경로
+        </h2>
+        <p>
+          {storm.status === "active"
+            ? `${source} 분석 경로와 향후 예보 지점을 지도에서 확인할 수 있습니다.`
+            : `${source} 자료의 경로 지점 ${observed}개를 지도에 표시합니다.`}{" "}
+          <a href={`/typhoon/${storm.year}`}>{storm.year}년 전체 기록 보기 →</a>
+        </p>
+      </div>
+      <DisplayAd placement="map" />
+    </section>
   );
 }
 

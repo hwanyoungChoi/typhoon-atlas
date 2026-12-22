@@ -4,9 +4,10 @@ import Script from "next/script";
 import { useEffect, useRef } from "react";
 
 const publisher = "ca-pub-3565526302288172";
-const slot = "9515514353";
+const slots = { archive: "9515514353", map: "3231654527" };
 
-export function ArchiveAd() {
+export function DisplayAd({ placement = "archive" }: { placement?: keyof typeof slots }) {
+  const slot = slots[placement];
   const initialized = useRef(false);
 
   useEffect(() => {
@@ -18,10 +19,10 @@ export function ArchiveAd() {
     } catch {
       // Ad blockers or unavailable ad inventory must not interrupt the page.
     }
-  }, []);
+  }, [slot]);
 
   return (
-    <aside className="archive-ad" aria-label="광고">
+    <aside className={`archive-ad ${placement === "map" ? "map-ad" : ""}`} aria-label="광고">
       <span className="archive-ad-label">광고</span>
       {process.env.NODE_ENV === "production" ? (
         <>
@@ -37,7 +38,7 @@ export function ArchiveAd() {
             style={{ display: "block" }}
             data-ad-client={publisher}
             data-ad-slot={slot}
-            data-ad-format="auto"
+            data-ad-format={placement === "map" ? "horizontal" : "auto"}
             data-full-width-responsive="true"
           />
         </>

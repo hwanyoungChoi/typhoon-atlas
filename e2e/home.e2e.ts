@@ -37,3 +37,19 @@ test("연도 없이 검색하고 경로를 재생한 뒤 다른 태풍과 비교
   await expect(page).toHaveURL(/year=2022&storm=JMA/);
   await expect(page.locator('polyline[stroke="#d5a2ff"]')).toHaveCount(1);
 });
+
+test("지도 광고는 지도 조작 영역 아래에 표시된다", async ({ page }) => {
+  await page.goto("/?year=2019&storm=JMA-1929-2019");
+  const map = page.locator(".map-workspace");
+  const context = page.getByRole("region", { name: "선택한 태풍 경로 기록" });
+  const ad = context.getByRole("complementary", { name: "광고" });
+  await expect(context).toContainText("판폰");
+  await expect(ad).toBeVisible();
+  const mapBounds = await map.boundingBox();
+  const adBounds = await ad.boundingBox();
+  expect(mapBounds).not.toBeNull();
+  expect(adBounds).not.toBeNull();
+  expect(adBounds!.y).toBeGreaterThanOrEqual(mapBounds!.y + mapBounds!.height);
+  await ad.scrollIntoViewIfNeeded();
+  await expect(ad).toBeInViewport();
+});
