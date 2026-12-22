@@ -12,11 +12,7 @@ export default function ArchiveLayout({ children }: { children: React.ReactNode 
     <div className="doc">
       <header className="doc-header">
         <a className="doc-brand" href="/">
-          <span className="brand-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <span className="brand-mark" aria-hidden="true" />
           <span>
             Typhoon Atlas<small>태풍 경로 아카이브</small>
           </span>

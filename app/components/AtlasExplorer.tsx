@@ -229,11 +229,7 @@ export function AtlasExplorer() {
         <div className="left-rail" ref={railRef}>
           <aside className={`sidebar ${filtersOpen ? "is-open" : ""}`}>
             <header className="brand">
-              <span className="brand-mark">
-                <i />
-                <i />
-                <i />
-              </span>
+              <span className="brand-mark" aria-hidden="true" />
               <h1>
                 Typhoon Atlas<small>태풍 경로 · 과거 태풍 경로 지도</small>
               </h1>
