@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ArchiveLinks } from "./ArchiveLinks";
 import { CycloneMap } from "./CycloneMap";
+import { StormSearch, remember } from "./StormSearch";
 import { StormSummary } from "./StormSummary";
 import { intensityScale } from "../data/intensity";
 import { fetchJmaLiveStorms } from "../data/jma-live";
@@ -28,21 +29,27 @@ export function AtlasExplorer() {
   const [stormYear, setStormYear] = useState<StormYear | null>(null);
   const [basin, setBasin] = useState<Basin>("WP");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [activePoint, setActivePoint] = useState(0);
+  const [frame, setFrame] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [fit, setFit] = useState(0);
+  const [pin, setPin] = useState<Storm | null>(null);
+  const [copy, setCopy] = useState("링크 복사");
+  const pending = useRef(requestedStorm);
+  const [failed, setFailed] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
 
   // The control rail floats over the map: beside it on wide screens, across
   // the top on phones. Tell the map which edge it covers.
-  function coveredInset() {
+  const coveredInset = useCallback(() => {
     const rail = railRef.current?.getBoundingClientRect();
     const none = { top: 0, right: 0, bottom: 0, left: 0 };
     if (!rail) return none;
     return rail.width > window.innerWidth * 0.6
       ? { ...none, top: rail.bottom }
       : { ...none, left: rail.right };
-  }
+  }, []);
 
   useEffect(() => {
     fetch("/data/years/index.json", { cache: "no-store" })
@@ -54,11 +61,13 @@ export function AtlasExplorer() {
             ? requestedYear
             : (data.years[0] ?? null),
         );
-      });
+      })
+      .catch(() => setFailed(true));
   }, [requestedYear]);
 
   useEffect(() => {
     if (!year) return;
+    let cancelled = false;
     setStormYear(null);
     fetch(`/data/years/${year}.json`, { cache: "no-store" })
       .then((response) => response.json())
@@ -70,8 +79,9 @@ export function AtlasExplorer() {
           ...live,
           ...data.storms.filter((storm) => !liveNumbers.has(storm.number)),
         ]);
-        const requested = requestedStorm
-          ? storms.find((storm) => storm.id === requestedStorm)
+        if (cancelled) return;
+        const requested = pending.current
+          ? storms.find((storm) => storm.id === pending.current)
           : undefined;
         const defaultBasin: Basin =
           requested?.basin ?? (storms.some((storm) => storm.basin === "WP") ? "WP" : "all");
@@ -82,8 +92,14 @@ export function AtlasExplorer() {
             storms.find((storm) => defaultBasin === "all" || storm.basin === defaultBasin)?.id ??
             null,
         );
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
-  }, [year, requestedStorm]);
+    return () => {
+      cancelled = true;
+    };
+  }, [year]);
 
   const availableStorms = useMemo(
     () =>
@@ -96,28 +112,69 @@ export function AtlasExplorer() {
     availableStorms.find((storm) => storm.id === selectedId) ?? availableStorms[0] ?? null;
 
   useEffect(() => {
-    if (selectedStorm && selectedStorm.id !== selectedId) setSelectedId(selectedStorm.id);
-  }, [selectedId, selectedStorm]);
-
+    if (selectedStorm) remember(selectedStorm, displayStormName(selectedStorm));
+  }, [selectedStorm]);
+  const last = selectedStorm ? defaultPoint(selectedStorm) : 0;
+  const activePoint = frame ?? last;
+  const comparison =
+    pin && pin.id !== selectedStorm?.id && selectedStorm?.status === "archived" ? pin : null;
   useEffect(() => {
-    if (selectedStorm) setActivePoint(defaultPoint(selectedStorm));
-  }, [selectedStorm?.id]);
-
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      if (activePoint + 1 >= last) {
+        setPlaying(false);
+        setFrame(null);
+      } else setFrame(activePoint + 1);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [playing, activePoint, last]);
+  useEffect(() => {
+    if (copy === "링크 복사") return;
+    const timer = setTimeout(() => setCopy("링크 복사"), 2000);
+    return () => clearTimeout(timer);
+  }, [copy]);
+  function resetPlayback() {
+    setPlaying(false);
+    setFrame(null);
+    setCopy("링크 복사");
+    setFit(0);
+  }
+  function choose(row: { year: number; id: string; basin: Storm["basin"] }) {
+    resetPlayback();
+    pending.current = row.id;
+    setYear(row.year);
+    setBasin(row.basin);
+    setSelectedId(row.id);
+  }
+  async function nearest() {
+    try {
+      const response = await fetch("/storm-search");
+      const rows: Storm[] = await response.json();
+      const closest = rows
+        .filter((row) => row.year !== year && (basin === "all" || row.basin === basin))
+        .sort((a, b) => Math.abs(a.year - Number(year)) - Math.abs(b.year - Number(year)))[0];
+      if (closest) choose(closest);
+      else setBasin("all");
+    } catch {
+      setFailed(true);
+    }
+  }
   // Keep the URL in sync with the current selection so it's always
   // shareable, not just when someone arrived via a ?year=&storm= link.
   useEffect(() => {
-    if (year === null) return;
+    if (year === null || stormYear?.year !== year) return;
     const params = new URLSearchParams();
     params.set("year", String(year));
     if (selectedStorm) params.set("storm", selectedStorm.id);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }, [pathname, router, year, selectedStorm?.id]);
+  }, [pathname, router, year, stormYear, selectedStorm]);
 
   function selectStorm(storm: Storm) {
     setSelectedId(storm.id);
-    setActivePoint(defaultPoint(storm));
+    resetPlayback();
   }
   function selectBasin(nextBasin: Basin) {
+    resetPlayback();
     setBasin(nextBasin);
     const nextStorm = stormYear?.storms.find(
       (storm) => nextBasin === "all" || storm.basin === nextBasin,
@@ -125,7 +182,13 @@ export function AtlasExplorer() {
     setSelectedId(nextStorm?.id ?? null);
   }
 
-  if (!stormYear || year === null)
+  if (failed)
+    return (
+      <main className="loading-screen">
+        기록을 불러오지 못했습니다.<button onClick={() => location.reload()}>다시 시도</button>
+      </main>
+    );
+  if (!stormYear || year === null || stormYear.year !== year)
     return (
       <main className="loading-screen">
         <h1>태풍 경로 · 과거 태풍 경로 지도</h1>
@@ -138,7 +201,13 @@ export function AtlasExplorer() {
     <main className="app-shell">
       <section className="map-area">
         {selectedStorm ? (
-          <CycloneMap storm={selectedStorm} activePoint={activePoint} coveredInset={coveredInset} />
+          <CycloneMap
+            comparison={comparison}
+            fit={fit}
+            storm={selectedStorm}
+            activePoint={activePoint}
+            coveredInset={coveredInset}
+          />
         ) : (
           <div className="map-empty">
             <p>
@@ -147,6 +216,9 @@ export function AtlasExplorer() {
             <span>
               해당 시즌이 아직 시작되지 않았거나, 이 해역·연도 조합에 관측된 태풍이 없습니다.
             </span>
+            <button className="nearest" onClick={nearest}>
+              가장 가까운 연도 보기
+            </button>
           </div>
         )}
       </section>
@@ -172,11 +244,21 @@ export function AtlasExplorer() {
               <b aria-hidden="true" />
             </button>
           </header>
-          <div className="filter-content">
+          {filtersOpen && (
+            <StormSearch choose={choose} compare={pin?.id === selectedStorm?.id && !!pin} />
+          )}
+          <div className="filter-content" inert={!filtersOpen}>
             <div className="filter-row">
               <label>
                 <span>연도</span>
-                <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
+                <select
+                  value={year}
+                  onChange={(event) => {
+                    resetPlayback();
+                    pending.current = null;
+                    setYear(Number(event.target.value));
+                  }}
+                >
                   {years.map((item) => (
                     <option key={item} value={item}>
                       {item}년
@@ -192,7 +274,7 @@ export function AtlasExplorer() {
                 >
                   {Object.entries(basinLabels).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {label.split(" · ")[0]}
                     </option>
                   ))}
                 </select>
@@ -210,7 +292,7 @@ export function AtlasExplorer() {
                     {availableStorms.map((storm) => (
                       <option key={storm.id} value={storm.id}>
                         {storm.status === "active" ? "현재 · " : ""}
-                        {storm.number} {displayStormName(storm)} ({storm.name})
+                        {storm.number} {displayStormName(storm)}
                       </option>
                     ))}
                   </select>
@@ -219,6 +301,73 @@ export function AtlasExplorer() {
             </div>
           </div>
           {selectedStorm && <StormSummary storm={selectedStorm} />}
+          {selectedStorm && (
+            <>
+              <div className="map-tools">
+                {selectedStorm.status === "archived" && last > 0 && (
+                  <button
+                    onClick={() => {
+                      if (frame === null || frame === last) setFrame(0);
+                      setPlaying(!playing);
+                    }}
+                  >
+                    {playing ? "일시정지" : frame === null ? "▶ 재생" : "▶ 계속"}
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setFrame(null);
+                    setPlaying(false);
+                    setFit((v) => v + 1);
+                  }}
+                >
+                  전체 경로
+                </button>
+                {selectedStorm.status === "archived" && !pin && (
+                  <button onClick={() => setPin(selectedStorm)}>비교</button>
+                )}
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        new URL(
+                          `?year=${year}&storm=${encodeURIComponent(selectedStorm.id)}`,
+                          location.href,
+                        ).href,
+                      );
+                      setCopy("복사 완료");
+                    } catch {
+                      window.prompt("주소를 복사해 주세요", location.href);
+                    }
+                  }}
+                >
+                  {copy}
+                </button>
+              </div>
+              {frame !== null && (
+                <div className="playback">
+                  <input
+                    aria-label="경로 시점"
+                    type="range"
+                    min={0}
+                    max={last}
+                    value={frame}
+                    onChange={(e) => {
+                      setPlaying(false);
+                      setFrame(+e.target.value);
+                    }}
+                  />
+                  {selectedStorm.track[frame]?.time}
+                </div>
+              )}
+            </>
+          )}
+          {pin && (
+            <button className="pin" onClick={() => setPin(null)}>
+              {pin.year} {displayStormName(pin)} ·{" "}
+              {comparison ? "보라색 경로" : "비교할 과거 태풍을 선택하세요"} ×
+            </button>
+          )}
           <div className="rail-foot">
             <ArchiveLinks />
             <p>

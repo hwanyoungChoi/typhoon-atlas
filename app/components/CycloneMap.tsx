@@ -11,15 +11,18 @@ import type { Storm } from "../data/storms";
 type Inset = { top: number; right: number; bottom: number; left: number };
 type Props = {
   storm: Storm;
+  comparison: Storm | null;
+  fit: number;
   activePoint: number;
   /** The part of the map covered by floating controls, so fitting avoids it. */
   coveredInset?: () => Inset;
 };
 
-export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
+export function CycloneMap({ comparison, fit, storm, activePoint, coveredInset }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const segmentNodes = useRef<(SVGLineElement | null)[]>([]);
+  const comparisonLine = useRef<SVGPolylineElement>(null);
   const forecastLine = useRef<SVGPolylineElement>(null);
   const pointNodes = useRef<(SVGCircleElement | null)[]>([]);
   const rangeNodes = useRef<(SVGPolygonElement | null)[]>([]);
@@ -59,7 +62,18 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
       (result, item) => result.extend([item.lng, item.lat]),
       new maplibregl.LngLatBounds(coordinates[0], coordinates[0]),
     );
+    comparison?.track.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
     const draw = () => {
+      if (comparison)
+        comparisonLine.current?.setAttribute(
+          "points",
+          comparison.track
+            .map(({ lng, lat }) => {
+              const p = map.project([lng, lat]);
+              return p.x + "," + p.y;
+            })
+            .join(" "),
+        );
       const pixels = coordinates.map((coordinate) => map.project(coordinate));
       for (let index = 0; index < observedCount - 1; index += 1) {
         const segment = segmentNodes.current[index];
@@ -105,7 +119,7 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
       bottom: covered.bottom + 60,
       left: covered.left + 60,
     };
-    if (storm.status === "active") {
+    if (storm.status === "active" && !fit) {
       const currentIndex = firstForecastIndex > 0 ? firstForecastIndex - 1 : storm.track.length - 1;
       const current = storm.track[currentIndex];
       map.jumpTo({ center: [current.lng, current.lat], zoom: 5.5, padding });
@@ -115,9 +129,10 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
     map.once("idle", draw);
     map.on("render", draw);
     return () => {
+      map.off("idle", draw);
       map.off("render", draw);
     };
-  }, [storm, isReady]);
+  }, [storm, isReady, fit, comparison, coveredInset, firstForecastIndex, observedCount]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -131,6 +146,9 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
     <div className="map-shell" aria-label={`${displayStormName(storm)} 경로 지도`}>
       <div ref={node} className="map" />
       <svg className="track-overlay" aria-hidden="true">
+        {comparison && (
+          <polyline ref={comparisonLine} stroke="#d5a2ff" strokeWidth="4" fill="none" />
+        )}
         {storm.track.map((point, index) =>
           point.radiusKm ? (
             <polygon
@@ -144,6 +162,7 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
         )}
         {Array.from({ length: Math.max(0, observedCount - 1) }, (_, index) => (
           <line
+            opacity={storm.status === "archived" && index >= activePoint ? 0.15 : 1}
             key={`segment-${index}`}
             ref={(element) => {
               segmentNodes.current[index] = element;
@@ -154,6 +173,7 @@ export function CycloneMap({ storm, activePoint, coveredInset }: Props) {
         <polyline ref={forecastLine} className="forecast-track" />
         {storm.track.map((point, index) => (
           <circle
+            visibility={storm.status === "archived" && index > activePoint ? "hidden" : "visible"}
             key={`${point.lng}-${point.lat}-${index}`}
             ref={(element) => {
               pointNodes.current[index] = element;
