@@ -269,6 +269,9 @@ input {
   height: 30px;
   background: url("/favicon.svg") center / contain no-repeat;
 }
+.compact-storm {
+  display: none;
+}
 .brand small {
   color: #9ab6c4;
   font-size: 12px;
@@ -1533,10 +1536,45 @@ input {
 }
 @media (max-width: 720px) {
   .has-map-ad .map-workspace {
-    height: max(420px, 76svh);
+    height: 100dvh;
   }
   .map-workspace .left-rail {
     max-height: calc(100% - 12px);
+    pointer-events: none;
+  }
+  .left-rail > * {
+    pointer-events: auto;
+  }
+  .left-rail:has(.sidebar:not(.is-open)) {
+    flex-direction: row;
+    align-items: center;
+  }
+  .sidebar:not(.is-open) {
+    min-width: 0;
+  }
+  .sidebar:not(.is-open) > :not(.brand),
+  .brand-title:has(+ .compact-storm) {
+    display: none;
+  }
+  .compact-storm {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sidebar:not(.is-open) .brand {
+    padding: 4px 6px 4px 10px;
+  }
+  .sidebar:not(.is-open) .filter-toggle {
+    width: 36px;
+    height: 36px;
+  }
+  .sidebar:not(.is-open) + .legend {
+    flex-shrink: 0;
+  }
+  .sidebar:not(.is-open) + .legend .legend-body {
+    right: 0;
+    left: auto;
   }
   .map-context {
     grid-template-columns: minmax(0, 1fr);

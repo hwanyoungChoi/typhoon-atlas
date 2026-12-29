@@ -231,7 +231,13 @@ export function AtlasExplorer() {
             <header className="brand">
               <span className="brand-mark" aria-hidden="true" />
               <h1>
-                Typhoon Atlas<small>태풍 경로 · 과거 태풍 경로 지도</small>
+                <span className="brand-title">Typhoon Atlas</span>
+                {selectedStorm && !filtersOpen && (
+                  <span className="compact-storm">
+                    {selectedStorm.year}년 {selectedStorm.number} {displayStormName(selectedStorm)}
+                  </span>
+                )}
+                <small>태풍 경로 · 과거 태풍 경로 지도</small>
               </h1>
               <button
                 className={`panel-toggle filter-toggle ${filtersOpen ? "is-open" : ""}`}

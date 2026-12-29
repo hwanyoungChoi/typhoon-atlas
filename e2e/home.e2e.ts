@@ -53,3 +53,21 @@ test("지도 광고는 지도 조작 영역 아래에 표시된다", async ({ pa
   await ad.scrollIntoViewIfNeeded();
   await expect(ad).toBeInViewport();
 });
+
+test("모바일에서 태풍 찾기를 닫으면 지도 위에 한 줄만 남는다", async ({ page }) => {
+  await page.goto("/?year=2019&storm=JMA-1929-2019");
+  const summary = page.getByRole("region", { name: "선택한 태풍 요약" });
+  await expect(summary).toBeVisible();
+  await page.getByRole("button", { name: "태풍 찾기 닫기" }).click();
+  await expect(summary).toBeHidden();
+  await expect(page.getByText("▶ 재생")).toBeHidden();
+  await expect(page.locator(".compact-storm")).toContainText("판폰");
+  await expect(page.locator(".map-context")).not.toBeInViewport();
+  const rail = page.locator(".left-rail");
+  expect((await rail.boundingBox())!.height).toBeLessThanOrEqual(52);
+  await page.getByRole("button", { name: /범례/ }).click();
+  await expect(page.locator(".legend-body")).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "태풍 찾기 열기" }).click();
+  await expect(summary).toBeVisible();
+  await expect(page.getByText("▶ 재생")).toBeVisible();
+});
