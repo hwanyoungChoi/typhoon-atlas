@@ -20,3 +20,12 @@ test("기록과 지도에 광고를 표시하고 개인정보 페이지는 제�
   await page.goto("/");
   await expect(page.getByRole("complementary", { name: "광고" })).toHaveCount(1);
 });
+
+test("매미 상세 HTML에 관측표와 경로 설명이 포함된다", async ({ request }) => {
+  const response = await request.get("/typhoon/2003/wp-14-maemi");
+  expect(response.ok()).toBeTruthy();
+  const html = await response.text();
+  expect(html.match(/<tbody>[\s\S]*?<\/tbody>/)?.[0].match(/<tr>/g)).toHaveLength(62);
+  expect(html).toContain("관측 경로 전체 기록");
+  expect(html).toContain("중심 위치 62개");
+});

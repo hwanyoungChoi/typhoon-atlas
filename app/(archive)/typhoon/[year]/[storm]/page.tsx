@@ -144,8 +144,8 @@ export default async function StormPage({ params }: Params) {
           <section>
             <h2>관측 경로 전체 기록</h2>
             <p>
-              6시간 간격으로 기록된 중심 위치, 중심기압, 최대 풍속입니다. 시각은 세계표준시(UTC)이며
-              한국 시간은 여기에 9시간을 더한 값입니다.
+              관측 시각별 중심 위치, 중심기압, 최대 풍속입니다. 시각은 세계표준시(UTC)이며 한국
+              시간은 여기에 9시간을 더한 값입니다.
             </p>
             <div className="table-scroll">
               <table>
@@ -234,7 +234,7 @@ function structuredData(storm: IndexedStorm) {
     "@context": "https://schema.org",
     "@type": "Dataset",
     name: `${storm.y}년 ${stormTitle(storm)} 경로 기록`,
-    description: `${storm.y}년 ${basinNames[storm.b]} ${basinTerms[storm.b]} ${storm.n}의 베스트트랙 경로 기록`,
+    description: `${storm.y}년 ${basinNames[storm.b]} ${stormTitle(storm)}의 경로 기록입니다. ${formatDate(storm.s)}부터 ${formatDate(storm.e)}까지 기록된 중심 위치 ${storm.c}개를 바탕으로 이동 경로와 관측된 기압 및 풍속을 정리했습니다.`,
     url: `https://typhoon.conychoi.dev${stormPath(storm)}`,
     inLanguage: "ko-KR",
     temporalCoverage: storm.s && storm.e ? `${storm.s}/${storm.e}` : String(storm.y),
@@ -245,6 +245,6 @@ function structuredData(storm: IndexedStorm) {
           ? "Japan Meteorological Agency RSMC Tokyo"
           : "NOAA National Hurricane Center",
     },
-    license: "https://www.jma.go.jp/jma/en/copyright.html",
+    license: storm.b === "WP" ? "https://www.jma.go.jp/jma/en/copyright.html" : undefined,
   };
 }

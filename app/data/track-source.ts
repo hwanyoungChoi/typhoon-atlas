@@ -1,25 +1,21 @@
+import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 
 import type { Storm, StormYear } from "./storms";
 import type { TrackLine } from "../components/TrackMap";
 
-/**
- * Full best-track fixes stay in `public/data` — 16MB of them — rather than in
- * the worker bundle. Archive pages read one year per request. Static assets
- * are matched ahead of the worker, so requesting our own origin returns the
- * file without re-entering this handler.
- */
+// Read static data directly. Fetching the Worker's own public host can fail in production.
 export async function loadYear(year: number): Promise<StormYear | null> {
-  try {
-    const host = (await headers()).get("host");
-    if (!host) return null;
-    const protocol = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|$)/.test(host) ? "http" : "https";
-    const response = await fetch(`${protocol}://${host}/data/years/${year}.json`);
-    if (!response.ok) return null;
-    return (await response.json()) as StormYear;
-  } catch {
-    return null;
-  }
+  const path = `/data/years/${year}.json`;
+  const response =
+    process.env.NODE_ENV === "development"
+      ? await fetch(
+          `http://localhost:${new URL("http://" + (await headers()).get("host")).port}${path}`,
+        )
+      : await env.ASSETS.fetch(`https://typhoon.conychoi.dev${path}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Storm data ${year}: HTTP ${response.status}`);
+  return (await response.json()) as StormYear;
 }
 
 export async function loadStormTrack(year: number, id: string): Promise<Storm | null> {
